@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DirectLink | Secure Portal</title>
+    <!-- Using FontAwesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        /* --- CSS VARIABLES & RESET --- */
+        :root {
+            --bg-app: #0f172a;
+            --bg-sidebar: #1e293b;
+            --bg-card: #334155;
+            --bg-input: rgba(15, 23, 42, 0.6);
+            --primary: #6366f1;
+            --primary-hover: #4f46e5;
+            --accent: #10b981; /* Success/Online */
+            --danger: #ef4444;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+            --border: #334155;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; outline: none; }
+        
+        body {
+            background-color: #000;
+            color: var(--text-main);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        /* --- LOGIN PAGE (Initial State) --- */
+        #login-page {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 100%);
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            z-index: 100;
+            transition: opacity 0.5s ease, visibility 0.5s ease;
+        }
+        
+        .login-card {
+            background: var(--bg-card); padding: 2.5rem; border-radius: 16px;
+            width: 90%; max-width: 400px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--border);
+            text-align: center;
+        }
+        .login-brand { font-size: 1.8rem; font-weight: 800; margin-bottom: 2rem; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--primary); }
+        
+        .login-input { width: 100%; padding: 1rem; background: rgba(15,23,42,0.5); border: 1px solid var(--border); border-radius: 8px; color: white; font-size: 1rem; margin-bottom: 1.5rem; text-align: center; }
+        .login-input:focus { border-color: var(--primary); background: rgba(15,23,42,0.8); }
+        
+        .login-btn { width: 100%; padding: 1rem; border: none; border-radius: 8px; background: var(--primary); color: white; font-size: 1rem; font-weight: bold; cursor: pointer; transition: transform 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
+        .login-btn:hover { transform: translateY(-2px); background: var(--primary-hover); }
+
+        .login-hint { font-size: 0.8rem; color: var(--text-muted); margin-top: 1.5rem; }
+
+        /* --- MAIN APP (Hidden until Login) --- */
+        #app-container {
+            width: 100%; height: 100%;
+            display: none; /* Hidden initially */
+            flex; background: var(--bg-app); position: relative;
+        }
+
+        @media (min-width: 768px) {
+            #app-container {
+                max-width: 1400px; height: 90vh;
+                border: 1px solid var(--border); border-radius: 16px;
+                box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5); overflow: hidden;
+            }
+        }
+
+        /* --- SIDEBAR --- */
+        aside {
+            width: 320px; background-color: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex; flex-direction: column; padding: 1.5rem;
+            transition: transform 0.3s ease; z-index: 20;
+            flex-shrink: 0;
+        }
+
+        .brand { 
+            font-size: 1.4rem; font-weight: 800; color: var(--text-main); 
+            margin-bottom: 2rem; display: flex; align-items: center; gap: 10px; 
+            letter-spacing: -0.5px;
+        }
+        .brand i { color: var(--primary); }
+        
+        .form-group { margin-bottom: 1.25rem; }
+        .form-group label { display: block; color: var(--text-muted); font-size: 0.8rem; margin-bottom: 0.5rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+
+        input[type="text"], input[type="password"], textarea {
+            width: 100%; padding: 0.8rem 1rem;
+            background: var(--bg-input); border: 1px solid var(--border);
+            border-radius: 8px; color: white; transition: all 0.2s; font-size: 0.95rem;
+        }
+        input:focus { border-color: var(--primary); background: rgba(15, 23, 42, 0.8); }
+
+        .btn {
+            width: 100%; padding: 0.8rem; border: none; border-radius: 8px;
+            cursor: pointer; font-weight: 600; transition: all 0.2s;
+            display: flex; justify-content: center; align-items: center; gap: 8px; margin-bottom: 10px;
+            font-size: 0.95rem;
+        }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-hover); transform: translateY(-1px); }
+        .btn-danger { background-color: var(--danger); color: white; margin-bottom: 5px; }
+        .btn-danger:hover { background-color: #dc2626; }
+        .btn-secondary { background-color: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); }
+        .btn-secondary:hover { background-color: #475569; }
+
+        /* Room List */
+        .room-list {
+            flex: 1; overflow-y: auto; margin-bottom: 1rem; border: 1px solid var(--border);
+            border-radius: 8px; background: rgba(0,0,0,0.2);
+            max-height: 200px;
+        }
+        .room-list::-webkit-scrollbar, #messages-container::-webkit-scrollbar { width: 6px; }
+        .room-list::-webkit-scrollbar-thumb, #messages-container::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        
+        .room-item {
+            padding: 0.8rem; border-bottom: 1px solid var(--border);
+            cursor: pointer; transition: background 0.2s; display: flex; justify-content: space-between; align-items: center;
+        }
+        .room-item:hover { background: rgba(255,255,255,0.05); }
+        .room-item:last-child { border-bottom: none; }
+        .room-name { font-weight: 600; font-size: 0.9rem; }
+        .room-time { font-size: 0.7rem; color: var(--text-muted); }
+
+        /* --- MAIN CHAT AREA --- */
+        main { flex: 1; display: flex; flex-direction: column; background-color: var(--bg-app); position: relative; min-width: 0; }
+        
+        main::before {
+            content: ""; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background-image: radial-gradient(var(--border) 1px, transparent 1px);
+            background-size: 24px 24px; opacity: 0.3; z-index: 0; pointer-events: none;
+        }
+
+        .chat-header {
+            padding: 1rem 1.5rem; background: rgba(30, 41, 59, 0.8);
+            border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center; z-index: 10;
+            backdrop-filter: blur(8px);
+        }
+
+        #messages-container {
+            flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1rem; z-index: 1;
+        }
+
+        /* Messages */
+        .msg-row { display: flex; flex-direction: column; max-width: 80%; animation: fadeIn 0.3s ease forwards; position: relative; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .msg-row.sent { align-self: flex-end; align-items: flex-end; }
+        .msg-row.received { align-self: flex-start; align-items: flex-start; }
+        .msg-row.system { align-self: center; max-width: 90%; align-items: center; }
+        
+        .bubble-wrapper { display: flex; flex-direction: column; gap: 4px; }
+        .sender-name { font-size: 0.75rem; font-weight: bold; color: var(--text-muted); margin-left: 4px; margin-bottom: 2px; }
+        .msg-row.sent .sender-name { display: none; }
+        
+        .bubble {
+            padding: 0.8rem 1rem; border-radius: 16px; font-size: 0.95rem; line-height: 1.4; 
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+            position: relative; word-wrap: break-word;
+        }
+        .msg-row.sent .bubble { background: var(--primary); color: white; border-bottom-right-radius: 4px; }
+        .msg-row.received .bubble { background: var(--bg-card); color: var(--text-main); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+        .msg-row.system .bubble { 
+            background: rgba(16, 185, 129, 0.1); color: var(--accent); border: 1px solid var(--accent); 
+            padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; text-align: center;
+        }
+
+        /* Admin Controls */
+        .msg-row.received:hover .admin-controls { opacity: 1; pointer-events: all; }
+        .admin-controls {
+            opacity: 0; pointer-events: none; transition: opacity 0.2s;
+            display: flex; gap: 5px; margin-top: 4px; margin-left: 4px;
+        }
+        .admin-btn {
+            background: rgba(0,0,0,0.5); border: 1px solid var(--border); color: white;
+            padding: 2px 8px; border-radius: 4px; font-size: 0.7rem; cursor: pointer; display: flex; align-items: center; gap: 4px;
+        }
+        .admin-btn:hover { background: var(--primary); border-color: var(--primary); }
+        .btn-ban:hover { background: var(--danger); border-color: var(--danger); }
+
+        .input-area { 
+            padding: 1.5rem; background: var(--bg-sidebar); border-top: 1px solid var(--border); 
+            display: flex; gap: 10px; z-index: 10; align-items: center; 
+        }
+        #msg-input { flex: 1; border-radius: 25px; padding: 0.8rem 1.2rem; background: #0f172a; border: 1px solid var(--border); }
+        #msg-input:focus { border-color: var(--primary); }
+        #send-btn { 
+            width: 45px; height: 45px; border-radius: 50%; background: var(--primary); color: white; 
+            border: none; cursor: pointer; display: flex; align-items: center; justify-content: center; 
+            transition: transform 0.1s; flex-shrink: 0; 
+        }
+        #send-btn:hover { transform: scale(1.05); }
+        #send-btn:disabled { background: var(--border); cursor: not-allowed; transform: none; }
+
+        /* Admin Panel (Sidebar) */
+        #admin-controls-panel {
+            display: none; margin-bottom: 1.5rem; padding: 1rem; 
+            border: 1px dashed var(--accent); border-radius: 8px; 
+            background: rgba(16, 185, 129, 0.05);
+        }
+        #admin-controls-panel.active { display: block; animation: slideDown 0.3s; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Video Overlay */
+        #video-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #000; z-index: 50; display: none; flex-direction: column;
+        }
+        #video-overlay.active { display: flex; }
+        .video-header { padding: 1rem; display: flex; justify-content: space-between; align-items: center; background: rgba(0,0,0,0.6); color: white; z-index: 60; }
+        .video-stage { flex: 1; position: relative; display: flex; justify-content: center; align-items: center; background: #111; overflow: hidden; }
+        video { width: 100%; height: 100%; object-fit: contain; }
+        #local-video { position: absolute; bottom: 20px; right: 20px; width: 180px; height: 135px; border-radius: 12px; border: 2px solid white; z-index: 10; box-shadow: 0 5px 15px rgba(0,0,0,0.5); transform: scaleX(-1); object-fit: cover; background: #222; }
+        #remote-video { transform: scaleX(-1); width: 100%; height: 100%; object-fit: contain; background: #000; }
+        .call-controls { height: 80px; display: flex; justify-content: center; align-items: center; gap: 20px; background: rgba(0,0,0,0.8); z-index: 60; }
+        .ctrl-btn { width: 50px; height: 50px; border-radius: 50%; border: none; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; cursor: pointer; transition: 0.2s; background: #333; color: white; }
+        .ctrl-btn:hover { transform: scale(1.1); }
+        .btn-hangup { background: var(--danger); color: white; }
+        .btn-hangup:hover { background: #dc2626; }
+        .btn-mute.active { background: var(--danger); color: white; }
+
+        /* Modals */
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 100; display: none; justify-content: center; align-items: center; backdrop-filter: blur(4px); }
+        .modal-overlay.active { display: flex; }
+        .modal { background: var(--bg-sidebar); padding: 2rem; border-radius: 12px; width: 90%; max-width: 400px; border: 1px solid var(--border); text-align: center; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.5); animation: popIn 0.3s; }
+        @keyframes popIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal h3 { color: var(--text-main); margin-bottom: 1rem; display: flex; align-items: center; justify-content: center; gap: 10px; }
+        .modal textarea { width: 100%; height: 120px; background: #0f172a; color: white; border: 1px solid var(--border); border-radius: 6px; padding: 10px; margin-bottom: 1rem; resize: none; }
+        .modal-buttons { display: flex; gap: 10px; }
+        .modal-buttons button { flex: 1; padding: 0.8rem; border: none; border-radius: 6px; cursor: pointer; font-weight: bold; }
+        .btn-confirm { background: var(--primary); color: white; }
+        .btn-cancel { background: var(--bg-card); color: var(--text-muted); }
+        #incoming-call-modal .modal { border: 2px solid var(--accent); }
+        .pulse-ring { width: 60px; height: 60px; border-radius: 50%; background: var(--accent); display: flex; align-items: center; justify-content: center; margin: 0 auto 1.5rem auto; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(16, 185, 129, 0); } 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); } }
+
+        /* Toast */
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: var(--bg-sidebar); border-left: 4px solid var(--primary); color: white; padding: 12px 20px; border-radius: 4px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.5); display: flex; align-items: center; gap: 10px; min-width: 250px; animation: slideIn 0.3s ease; }
+        .toast.error { border-left-color: var(--danger); }
+        .toast.success { border-left-color: var(--accent); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* Mobile Toggle */
+        .mobile-toggle { display: none; background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; margin-right: 15px; }
+        @media (max-width: 768px) {
+            aside { position: absolute; height: 100%; transform: translateX(-100%); width: 280px; }
+            aside.open { transform: translateX(0); box-shadow: 10px 0 30px rgba(0,0,0,0.5); }
+            .mobile-toggle { display: block; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- STEP 1: LOGIN PAGE -->
+    <div id="login-page">
+        <div class="login-card">
+            <div class="login-brand"><i class="fa-solid fa-bolt"></i> DirectLink</div>
+            <input type="text" id="login-username" class="login-input" placeholder="Enter Username" autocomplete="off">
+            <button id="login-submit-btn" class="login-btn">
+                <i class="fa-solid fa-lock"></i> Login
+            </button>
+            <p class="login-hint">DirectLink requires authentication to access the secure network.</p>
+        </div>
+    </div>
+
+    <!-- STEP 2: MAIN APP (Hidden initially) -->
+    <div id="app-container">
+        
+        <!-- Toast Container -->
+        <div id="toast-container"></div>
+
+        <!-- Broadcast Modal -->
+        <div class="modal-overlay" id="broadcast-modal">
+            <div class="modal">
+                <h3><i class="fa-solid fa-bullhorn" style="color: var(--accent);"></i> Broadcast Message</h3>
+                <textarea id="broadcast-text" placeholder="Enter global announcement..."></textarea>
+                <div class="modal-buttons">
+                    <button class="btn-confirm" id="send-broadcast">Send Global</button>
+                    <button class="btn-cancel" id="cancel-broadcast">Cancel</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Incoming Call Modal -->
+        <div class="modal-overlay" id="incoming-call-modal">
+            <div class="modal">
+                <div class="pulse-ring"><i class="fa-solid fa-video" style="font-size: 1.5rem; color: white;"></i></div>
+                <h3>Incoming Call</h3>
+                <p id="caller-name" style="margin-bottom: 1.5rem; color: var(--text-muted);">Unknown</p>
+                <div class="modal-buttons">
+                    <button class="btn-confirm" id="accept-call-btn" style="background: var(--accent);">Accept</button>
+                    <button class="btn-cancel" id="reject-call-btn" style="background: var(--danger); color: white;">Decline</button>
+                </div>
+            </div>
+        </div>
+
+        <aside id="sidebar">
+            <div class="brand">
+                <i class="fa-solid fa-bolt"></i> DirectLink
+            </div>
+
+            <!-- ADMIN CONTROLS PANEL -->
+            <div id="admin-controls-panel">
+                <div style="font-size: 0.75rem; color: var(--accent); margin-bottom: 10px; font-weight: bold; letter-spacing: 1px;">ADMINISTRATOR TOOLS</div>
+                <div style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 10px;">
+                    Access granted. Manage network broadcasts.
+                </div>
+                <button class="btn btn-primary" id="broadcast-btn" style="background: var(--accent);">
+                    <i class="fa-solid fa-bullhorn"></i> Broadcast to All
+                </button>
+            </div>
+
+            <div style="display:flex; flex-direction: column; flex:1; overflow: hidden;">
+                <div class="form-group">
+                    <label>Active Rooms</label>
+                </div>
+                <div class="room-list" id="room-list">
+                    <!-- Rooms injected here -->
+                </div>
+                
+                <div style="margin-top: 20px; border-top: 1px solid var(--border); padding-top: 15px;">
+                    <div class="form-group">
+                        <label>Switch Room</label>
+                    </div>
+                    <div class="form-group">
+                        <input type="text" id="room-id-input" placeholder="Room Code (e.g. General)">
+                    </div>
+                    <button class="btn btn-secondary" id="join-new-room-btn">
+                        <i class="fa-solid fa-plus"></i> Join Room
+                    </button>
+                </div>
+            </div>
+
+            <div style="padding: 1rem; background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 8px; text-align: center;">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 8px;">
+                    <div style="width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent);"></div>
+                    <span style="font-size: 0.85rem; color: var(--text-main);">Secure Connection</span>
+                </div>
+            </div>
+        </aside>
+
+        <main>
+            <div class="chat-header">
+                <div style="display:flex; align-items:center;">
+                    <button class="mobile-toggle" id="menu-toggle"><i class="fa-solid fa-bars"></i></button>
+                    <div>
+                        <h2 style="font-size:1.1rem; font-weight:700;" id="header-room">General</h2>
+                        <span style="font-size:0.75rem; color:var(--text-muted);" id="header-count">0 users online</span>
+                    </div>
+                </div>
+                <div id="header-actions">
+                    <button id="start-call-btn" style="background:none; border:none; color:var(--accent); font-size:1.5rem; cursor:pointer;" title="Start Video Call">
+                        <i class="fa-solid fa-video"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div id="messages-container">
+                <div class="msg-row system"><div class="bubble">Welcome! You are securely connected.</div></div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="msg-input" placeholder="Type a message..." autocomplete="off">
+                <button id="send-btn"><i class="fa-solid fa-paper-plane"></i></button>
+            </div>
+        </main>
+
+        <!-- Video Overlay -->
+        <div id="video-overlay">
+            <div class="video-header">
+                <span id="call-status-text"><i class="fa-solid fa-circle-notch fa-spin"></i> Connecting...</span>
+                <button id="force-hangup-btn" class="btn-hangup" style="width: auto; height: 36px; padding: 0 15px; border-radius: 18px; font-size: 0.9rem; display: flex; gap: 8px;">
+                    <i class="fa-solid fa-phone-slash"></i> End Call
+                </button>
+            </div>
+            <div class="video-stage">
+                <video id="remote-video" autoplay playsinline></video>
+                <video id="local-video" autoplay playsinline muted></video>
+            </div>
+            <div class="call-controls">
+                <button class="ctrl-btn btn-mute" id="mute-btn"><i class="fa-solid fa-microphone"></i></button>
+                <button class="ctrl-btn btn-mute" id="video-btn"><i class="fa-solid fa-video"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * DIRECTLINK - CLIENT SIDE LOGIC
+     * Includes Login Gate, Mock Database, WebRTC Logic, and UI Handling
+     */
+    (function() {
+        // --- CONFIG ---
+        const ADMIN_USERNAME = "admin";
+        const SYSTEM_USERNAME = "system";
+        
+        let currentUser = null;
+        let currentRoomId = "General"; // Default Room
+        let localStream = null;
+        let peerConnection = null;
+        let isCaller = false;
+        
+        // --- MOCK DATABASE (LocalStorage) ---
+        const DB = {
+            getKey: (key) => JSON.parse(localStorage.getItem('dl_' + key) || '[]'),
+            setKey: (key, val) => localStorage.setItem('dl_' + key, JSON.stringify(val)),
+            
+            getMessages: (roomId) => {
+                const msgs = DB.getKey('messages');
+                if (currentUser && currentUser.toLowerCase() === SYSTEM_USERNAME) {
+                    return msgs.sort((a,b) => new Date(a.created_at) - new Date(b.created_at));
+                }
+                return msgs.filter(m => m.room_id === roomId);
+            },
+            addMessage: (msg) => {
+                const msgs = DB.getKey('messages');
+                msg.id = Date.now() + Math.random().toString(36).substr(2, 9);
+                msg.created_at = new Date().toISOString();
+                msgs.push(msg);
+                DB.setKey('messages', msgs);
+                return msg;
+            },
+            deleteMessage: (msgId) => {
+                let msgs = DB.getKey('messages');
+                msgs = msgs.filter(m => m.id !== msgId);
+                DB.setKey('messages', msgs);
+            },
+            updateMessageContent: (msgId, newContent) => {
+                let msgs = DB.getKey('messages');
+                const idx = msgs.findIndex(m => m.id === msgId);
+                if(idx !== -1) {
+                    msgs[idx].content = newContent;
+                    DB.setKey('messages', msgs);
+                }
+            }
+        };
+
+        // --- MOCK REALTIME ---
+        const MockRealtime = {
+            subscribe: (channel, event, callback) => {
+                const listener = (e) => {
+                    if (e.detail.channel === channel && e.detail.event === event) {
+                        callback(e.detail.payload);
+                    }
+                };
+                window.addEventListener('mock-bus', listener);
+                return () => window.removeEventListener('mock-bus', listener);
+            },
+            broadcast: (channel, event, payload) => {
+                window.dispatchEvent(new CustomEvent('mock-bus', { detail: { channel, event, payload } }));
+                const syncKey = `sync_${Date.now()}`;
+                localStorage.setItem(syncKey, JSON.stringify({ channel, event, payload }));
+                localStorage.removeItem(syncKey);
+            }
+        };
+
+        window.addEventListener('storage', (e) => {
+            if(e.key && e.key.startsWith('sync_')) {
+                const data = JSON.parse(e.newValue);
+                window.dispatchEvent(new CustomEvent('mock-bus', { detail: data }));
+            }
+        });
+
+        // --- UI ---
+        const ui = {
+            loginPage: document.getElementById('login-page'),
+            loginInput: document.getElementById('login-username'),
+            loginBtn: document.getElementById('login-submit-btn'),
+            appContainer: document.getElementById('app-container'),
+            sidebar: document.getElementById('sidebar'),
+            roomList: document.getElementById('room-list'),
+            roomIdInput: document.getElementById('room-id-input'),
+            joinNewRoomBtn: document.getElementById('join-new-room-btn'),
+            msgInput: document.getElementById('msg-input'),
+            sendBtn: document.getElementById('send-btn'),
+            msgs: document.getElementById('messages-container'),
+            headerRoom: document.getElementById('header-room'),
+            headerCount: document.getElementById('header-count'),
+            startCallBtn: document.getElementById('start-call-btn'),
+            videoOverlay: document.getElementById('video-overlay'),
+            localVideo: document.getElementById('local-video'),
+            remoteVideo: document.getElementById('remote-video'),
+            callStatusText: document.getElementById('call-status-text'),
+            muteBtn: document.getElementById('mute-btn'),
+            videoBtn: document.getElementById('video-btn'),
+            forceHangupBtn: document.getElementById('force-hangup-btn'),
+            adminPanel: document.getElementById('admin-controls-panel'),
+            broadcastModal: document.getElementById('broadcast-modal'),
+            broadcastText: document.getElementById('broadcast-text'),
+            sendBroadcastBtn: document.getElementById('send-broadcast'),
+            cancelBroadcastBtn: document.getElementById('cancel-broadcast'),
+            broadcastBtn: document.getElementById('broadcast-btn'),
+            incomingModal: document.getElementById('incoming-call-modal'),
+            acceptCallBtn: document.getElementById('accept-call-btn'),
+            rejectCallBtn: document.getElementById('reject-call-btn'),
+            callerName: document.getElementById('caller-name'),
+            menuToggle: document.getElementById('menu-toggle')
+        };
+
+        // --- LOGIN LOGIC ---
+        ui.loginBtn.addEventListener('click', () => {
+            const user = ui.loginInput.value.trim();
+            if(!user) return showToast("Enter username", "error");
+
+            currentUser = user;
+
+            // Check Roles
+            if (currentUser.toLowerCase() === ADMIN_USERNAME || currentUser.toLowerCase() === SYSTEM_USERNAME) {
+                ui.adminPanel.classList.add('active');
+                showToast(`Welcome back, ${currentUser}`, "success");
+            }
+
+            // Transition UI
+            ui.loginPage.style.opacity = '0';
+            setTimeout(() => {
+                ui.loginPage.style.display = 'none';
+                ui.appContainer.style.display = 'flex';
+                
+                // Init App
+                initApp();
+            }, 500);
+        });
+
+        ui.loginInput.addEventListener('keypress', (e) => {
+            if(e.key === 'Enter') ui.loginBtn.click();
+        });
+
+        // --- APP INITIALIZATION ---
+        function initApp() {
+            // Load Rooms
+            loadRoomList();
+            loadMessages(currentRoomId);
+            subscribeToRoom(currentRoomId);
+
+            // Chat Events
+            ui.sendBtn.addEventListener('click', sendMessage);
+            ui.msgInput.addEventListener('keypress', (e) => { if(e.key === 'Enter') sendMessage(); });
+            ui.joinNewRoomBtn.addEventListener('click', () => {
+                const room = ui.roomIdInput.value.trim();
+                if(room) joinRoom(room);
+            });
+            ui.menuToggle.addEventListener('click', () => ui.sidebar.classList.toggle('open'));
+
+            // Admin Events
+            ui.broadcastBtn.addEventListener('click', () => ui.broadcastModal.classList.add('active'));
+            ui.cancelBroadcastBtn.addEventListener('click', () => ui.broadcastModal.classList.remove('active'));
+            ui.sendBroadcastBtn.addEventListener('click', sendBroadcast);
+
+            // Video Events
+            ui.startCallBtn.addEventListener('click', startCall);
+            ui.forceHangupBtn.addEventListener('click', endCall);
+            ui.muteBtn.addEventListener('click', toggleMute);
+            ui.videoBtn.addEventListener('click', toggleVideo);
+            ui.acceptCallBtn.addEventListener('click', acceptCall);
+            ui.rejectCallBtn.addEventListener('click', () => ui.incomingModal.classList.remove('active'));
+        }
+
+        // --- ROOMS ---
+        function loadRoomList() {
+            const history = DB.getKey('history');
+            const uniqueRooms = [...new Set(history.map(r => r.room_id))];
+            ui.roomList.innerHTML = '';
+            
+            if(uniqueRooms.length === 0) {
+                ui.roomList.innerHTML = '<div style="padding:1rem; color:var(--text-muted); text-align:center; font-size:0.8rem;">No history. Join a new room!</div>';
+            } else {
+                uniqueRooms.forEach(room => {
+                    const div = document.createElement('div');
+                    div.className = 'room-item';
+                    div.innerHTML = `<span class="room-name">#${escapeHtml(room)}</span>`;
+                    div.onclick = () => joinRoom(room);
+                    ui.roomList.appendChild(div);
+                });
+            }
+        }
+
+        function joinRoom(roomId) {
+            currentRoomId = roomId;
+            ui.headerRoom.textContent = roomId;
+            ui.roomIdInput.value = roomId;
+            ui.msgs.innerHTML = '';
+            loadMessages(roomId);
+            subscribeToRoom(roomId);
+            ui.sidebar.classList.remove('open');
+
+            // Broadcast join
+            broadcastSystemMessage(`${currentUser} joined the room.`);
+        }
+
+        function subscribeToRoom(roomId) {
+            MockRealtime.subscribe(`room:${roomId}`, 'INSERT', (payload) => {
+                renderMessage(payload);
+                scrollToBottom();
+                if (payload.username !== currentUser) playSound('message');
+            });
+        }
+
+        function loadMessages(roomId) {
+            ui.msgs.innerHTML = '';
+            const msgs = DB.getMessages(roomId);
+            msgs.forEach(renderMessage);
+            scrollToBottom();
+            
+            if (currentUser && currentUser.toLowerCase() === SYSTEM_USERNAME && msgs.length > 0) {
+                const sep = document.createElement('div');
+                sep.style.cssText = "text-align:center; font-size:0.7rem; color:var(--accent); margin: 10px 0; font-weight:bold; border-top:1px dashed var(--border); padding-top:5px;";
+                sep.innerText = `--- SYSTEM VIEWING: ${roomId} ---`;
+                ui.msgs.insertBefore(sep, ui.msgs.firstChild);
+            }
+        }
+
+        // --- MESSAGING ---
+        function sendMessage() {
+            const content = ui.msgInput.value.trim();
+            if (!content) return;
+
+            const msg = {
+                room_id: currentRoomId,
+                username: currentUser,
+                content: content,
+                type: 'text'
+            };
+
+            const savedMsg = DB.addMessage(msg);
+            MockRealtime.broadcast(`room:${currentRoomId}`, 'INSERT', savedMsg);
+            ui.msgInput.value = '';
+        }
+
+        function sendBroadcast() {
+            const text = ui.broadcastText.value.trim();
+            if(!text) return;
+            const msg = { room_id: currentRoomId, username: "SYSTEM", content: `[GLOBAL BROADCAST] ${text}`, type: 'system' };
+            const savedMsg = DB.addMessage(msg);
+            MockRealtime.broadcast(`room:${currentRoomId}`, 'INSERT', savedMsg);
+            renderMessage(savedMsg);
+            scrollToBottom();
+            ui.broadcastModal.classList.remove('active');
+            ui.broadcastText.value = '';
+            showToast("Broadcast Sent", "success");
+        }
+
+        function broadcastSystemMessage(content) {
+            const msg = { room_id: currentRoomId, username: "SYSTEM", content: content, type: 'system' };
+            const savedMsg = DB.addMessage(msg);
+            MockRealtime.broadcast(`room:${currentRoomId}`, 'INSERT', savedMsg);
+        }
+
+        function renderMessage(msg) {
+            if(!msg) return;
+            if(document.getElementById(`msg-${msg.id}`)) return;
+
+            const isMe = msg.username === currentUser;
+            const isSystem = msg.type === 'system' || msg.username === 'SYSTEM';
+            const isAdmin = currentUser && (currentUser.toLowerCase() === ADMIN_USERNAME || currentUser.toLowerCase() === SYSTEM_USERNAME);
+
+            const div = document.createElement('div');
+            div.id = `msg-${msg.id}`;
+            
+            if (isSystem) {
+                div.className = 'msg-row system';
+                div.innerHTML = `<div class="bubble">${escapeHtml(msg.content)}</div>`;
+            } else {
+                div.className = `msg-row ${isMe ? 'sent' : 'received'}`;
+                
+                let roomTag = '';
+                if (currentUser && currentUser.toLowerCase() === SYSTEM_USERNAME && msg.room_id !== currentRoomId) {
+                    roomTag = `<span style="font-size:0.65rem; color:var(--primary); margin-left:4px;">[${msg.room_id}]</span>`;
+                }
+
+                let adminHtml = '';
+                if (isAdmin && !isMe) {
+                    adminHtml = `
+                        <div class="admin-controls">
+                            <button class="admin-btn" onclick="deleteMessage('${msg.id}')"><i class="fa-solid fa-trash"></i></button>
+                            <button class="admin-btn btn-ban" onclick="banUser('${msg.username}', '${msg.id}')"><i class="fa-solid fa-ban"></i></button>
+                        </div>
+                    `;
+                }
+
+                div.innerHTML = `
+                    <div class="bubble-wrapper">
+                        <div class="sender-name">${escapeHtml(msg.username)}${roomTag}</div>
+                        <div class="bubble">${escapeHtml(msg.content)}</div>
+                        ${adminHtml}
+                    </div>
+                `;
+            }
+            ui.msgs.appendChild(div);
+        }
+
+        // --- ADMIN ACTIONS ---
+        window.deleteMessage = (msgId) => {
+            if(!confirm("Delete this message?")) return;
+            DB.deleteMessage(msgId);
+            const el = document.getElementById(`msg-${msgId}`);
+            if(el) el.remove();
+            MockRealtime.broadcast(`room:${currentRoomId}`, 'DELETE', { id: msgId });
+        };
+
+        window.banUser = (username, msgId) => {
+            if(!confirm(`Ban user ${username}?`)) return;
+            DB.updateMessageContent(msgId, `[USER BANNED]`);
+            const el = document.getElementById(`msg-${msgId}`);
+            if(el) {
+                const bubble = el.querySelector('.bubble');
+                if(bubble) bubble.textContent = '[USER BANNED]';
+            }
+            showToast(`User ${username} banned`, "success");
+        };
+
+        // --- VIDEO CALL (Mock) ---        
+        const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+        async function startCall() {
+            isCaller = true;
+            ui.videoOverlay.classList.add('active');
+            ui.callStatusText.textContent = "Calling...";
+            try {
+                localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+                ui.localVideo.srcObject = localStream;
+                createPeerConnection();
+                localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                setTimeout(() => { ui.callStatusText.textContent = "No answer (Demo)"; }, 5000);
+            } catch(e) {
+                console.error(e); showToast("Camera access denied", "error"); endCall();
+            }
+        }
+
+        function createPeerConnection() {
+            peerConnection = new RTCPeerConnection(rtcConfig);
+            peerConnection.onicecandidate = (event) => { if (event.candidate) console.log("ICE", event.candidate); };
+            peerConnection.ontrack = (event) => {
+                if(ui.remoteVideo.srcObject !== event.streams[0]) {
+                    ui.remoteVideo.srcObject = event.streams[0];
+                    ui.callStatusText.textContent = "Connected";
+                }
+            };
+            peerConnection.onconnectionstatechange = () => {
+                if(peerConnection.connectionState === 'disconnected') endCall();
+            }
+        }
+
+        function acceptCall() {
+            ui.incomingModal.classList.remove('active');
+            ui.videoOverlay.classList.add('active');
+            setTimeout(() => { ui.callStatusText.textContent = "Connected (Demo)"; }, 1000);
+        }
+
+        function endCall() {
+            ui.videoOverlay.classList.remove('active');
+            if(localStream) { localStream.getTracks().forEach(track => track.stop()); localStream = null; }
+            if(peerConnection) { peerConnection.close(); peerConnection = null; }
+            ui.localVideo.srcObject = null;
+            ui.remoteVideo.srcObject = null;
+        }
+
+        function toggleMute() {
+            if(localStream) {
+                const track = localStream.getAudioTracks()[0];
+                track.enabled = !track.enabled;
+                ui.muteBtn.classList.toggle('active', !track.enabled);
+                ui.muteBtn.innerHTML = track.enabled ? '<i class="fa-solid fa-microphone"></i>' : '<i class="fa-solid fa-microphone-slash"></i>';
+            }
+        }
+
+        function toggleVideo() {
+            if(localStream) {
+                const track = localStream.getVideoTracks()[0];
+                track.enabled = !track.enabled;
+                ui.videoBtn.classList.toggle('active', !track.enabled);
+                ui.videoBtn.innerHTML = track.enabled ? '<i class="fa-solid fa-video"></i>' : '<i class="fa-solid fa-video-slash"></i>';
+            }
+        }
+
+        // --- UTILS ---
+        function scrollToBottom() { ui.msgs.scrollTop = ui.msgs.scrollHeight; }
+        function escapeHtml(text) { 
+            const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+            return text.replace(/[&<>"']/g, m => map[m]); 
+        }
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const div = document.createElement('div');
+            div.className = `toast ${type}`;
+            div.innerHTML = `<i class="fa-solid ${type === 'success' ? 'fa-check-circle' : 'fa-info-circle'}"></i> <span>${msg}</span>`;
+            container.appendChild(div);
+            setTimeout(() => {
+                div.style.opacity = '0';
+                div.style.transform = 'translateY(20px)';
+                setTimeout(() => div.remove(), 300);
+            }, 3000);
+        }
+        function playSound(type) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.frequency.value = 800; 
+                gain.gain.setValueAtTime(0.05, ctx.currentTime);
+                osc.start(); osc.stop(ctx.currentTime + 0.1);
+            } catch(e) {}
+        }
+    })();
+    </script>
+</body>
+</html>
